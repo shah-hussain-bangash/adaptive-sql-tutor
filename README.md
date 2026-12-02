@@ -1,0 +1,71 @@
+# SQL Join Tutor
+
+A local FastAPI and SQLite app that teaches how to keep unmatched rows while filtering the right-hand table. The browser provides a SQL editor, sample data, query results and hints that change with the learner's mistake and repeated attempts.
+
+## Run locally
+
+Requires Python 3.11 or newer. From this folder, create and activate a virtual environment, then install the dependencies and start the server.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` and use `py` if your installation does not expose `python`. Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The app works without an AI provider or API key.
+
+## Reproduce the demo
+
+Choose **Start practice demo** and submit each query in order.
+
+1. Inner join. Expect a hint about which join keeps every customer.
+
+   ```sql
+   SELECT c.name, o.item
+   FROM customers c JOIN orders o
+     ON c.id = o.customer_id AND o.status = 'paid';
+   ```
+
+2. Left join with the status in WHERE. Expect a hint about NULL. Submit it again to get the more specific ON-clause hint.
+
+   ```sql
+   SELECT c.name, o.item
+   FROM customers c LEFT JOIN orders o ON c.id = o.customer_id
+   WHERE o.status = 'paid';
+   ```
+
+3. Correct query. Expect **Correct on both datasets**, including two rows for Dalia and a NULL item for Ben and Chen.
+
+   ```sql
+   SELECT c.name, o.item
+   FROM customers c LEFT JOIN orders o
+     ON c.id = o.customer_id AND o.status = 'paid';
+   ```
+
+4. Continue to the final unaided exercise. The same idea applies to products and verified shipments. The completion page confirms the submission.
+
+## How it works
+
+- `lessons.json` holds lesson prompts, fixtures and deterministic hints. Edit it with the educator and restart the service.
+- `evaluation.py` compares result bags on the supplied and unseen datasets. This preserves duplicate rows and accepts supported equivalent SQL. Unseen data includes duplicate matching rows, a parent with no children, and a parent with only ineligible matches. Mistake detection combines known result shapes with recognizable join syntax. Other mismatches get a general hint.
+- Learner queries run in fresh in-memory fixture databases, separate from the session database. The evaluator limits readable tables, SQL size, operation time and result size. The default listener is loopback for a facilitated local demo or pilot.
+- `app.py` stores progress and randomly assigns each new pilot session to adaptive or fixed hints. The pre-test and post-test each accept one submission with no hints or grading feedback. The evaluator uses a limited SQL dialect and an allowlist of SQLite functions.
+- Pilot records store scores, attempt counts and an opaque resume token. The CSV omits tokens, names and raw SQL. Use a fresh pilot database for each study by setting `TUTOR_DATABASE` to a new local path before launching and exporting.
+
+## Educator review and learner pilot
+
+Review and run the [pilot guide](PILOT.md). Export the records with the same database configuration used to launch the app.
+
+```bash
+python app.py export pilot-results.csv
+```
+
+## Verification
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+The automated checks cover hint selection and escalation, both pilot arms, hidden feedback on assessments, CSV export, duplicate-aware scoring, and read-only execution. The browser walkthrough exercised the distinct hints, the escalation, the correct result and the unaided final exercise. Educator review and learner outcomes are pending.
