@@ -23,7 +23,7 @@ Use the existing [pilot guide and reporting command](https://github.com/shah-hus
 | Adaptive hints | Pending | Pending | Pending | Pending |
 | Fixed hints | Pending | Pending | Pending | Pending |
 
-For a small pilot, report the two final pass rates and their difference in percentage points alongside group sizes and missing outcomes. Record whether the educator reviewed the final lesson revision. Publish aggregate outcomes only.
+For a small pilot, report the two final pass rates and their difference in percentage points alongside group sizes, completion rates, the completer confidence interval, and the missing-outcome sensitivity bounds. Record whether the educator reviewed the final lesson revision. Publish aggregate outcomes only.
 
 ### Zenith interview example to complete
 

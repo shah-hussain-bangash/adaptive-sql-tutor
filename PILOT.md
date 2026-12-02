@@ -44,7 +44,14 @@ python app.py export pilot-results.csv
 python pilot_summary.py pilot-results.csv
 ```
 
-The summary shows pre-test and final pass counts, missing outcomes, and percentages by group. The main comparison is the **adaptive minus fixed** difference in final pass rates among completers, in percentage points. The assigned-denominator rates treat missing outcomes as no recorded pass. A JSON `null` means the denominator is zero. The comparison is descriptive and should be reported alongside group sizes and pre-test results.
+The summary shows pre-test and final pass counts, completion percentages, and missing outcomes. The main comparison is the **adaptive minus fixed** difference in final pass rates among completers, in percentage points. The assigned-denominator rates count missing outcomes as no recorded pass.
+
+| Output | How to read it |
+| --- | --- |
+| `complete_case_95_percent_interval_pp` | Newcombe's 95% interval for the difference among completers, using separate Wilson intervals for the two groups. It describes sampling uncertainty conditional on the available outcomes. [Method reference](https://psiaims.github.io/CAMIS/SAS/ci_for_2indep_prop.html) |
+| `assigned_difference_missing_outcome_bounds_pp` | The range across the most unfavorable and favorable pass/fail outcomes for all missing finals. The endpoints are sensitivity bounds. |
+
+A comparison is `null` when a required group has a zero denominator. Report both ranges with group sizes and pre-test results. Attrition can change the comparison, and a small pilot is descriptive.
 
 | Group | Assigned | Completed | Pre-test passes | Unaided final passes | Final pass rate among completers |
 |---|---:|---:|---:|---:|---:|
