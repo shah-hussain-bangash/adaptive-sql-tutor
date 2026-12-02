@@ -23,7 +23,7 @@ The default demo and both pilot groups use the original rule-based hints. To try
 
 - `/healthz` reports that the service is running. `/readyz` checks that the session database is readable and writable.
 - To collect operational evidence, start Uvicorn with `--no-access-log`. Application logs record attempt stage, hint path and elapsed milliseconds. They exclude queries, learner names, session IDs and assessment scores.
-- GitHub Actions runs the automated suite on Python 3.11 and 3.12. The model provider tests use a simulated local transport. Record live model latency and review the alternate hints with an educator before drawing conclusions about their quality.
+- GitHub Actions runs the automated suite on Python 3.11 and 3.12. The unit tests simulate model failures. A separate [live Ollama smoke test](https://github.com/shah-hussain-bangash/adaptive-sql-tutor/actions/runs/46841782319) verified 8 of 8 model selections with zero fallbacks. Median attempt latency was 444.7 ms after warm-up on that CI runner. Educator review and learner outcomes are pending.
 - For a hosted trial, collect service latency, errors and hint fallback counts in the target environment. The current repo documents local verification.
 
 ## Reproduce the demo
