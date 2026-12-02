@@ -16,4 +16,16 @@ Each scripted session made six requests. It started the pilot, passed the pre-te
 
 Latency was measured at the local HTTP client from request to decoded response. Each row describes one run of 144 requests. P95 uses the nearest-rank method. The increase in tail latency at eight workers is a point to measure again during a hosted trial. These synthetic runs establish local behavior. Educator feedback, real learner results, and hosted measurements are pending.
 
+## Reproduce the workload
+
+After [installing the tutor requirements](../README.md#run-locally), run from the repository root:
+
+```bash
+python pilot_load.py --sessions 24 --workers 1 4 8
+```
+
+The [runner](../pilot_load.py) starts a loopback server on an available port, creates a temporary database for each worker setting, and checks both the response stages and the aggregate CSV export. It times fresh HTTP connections and outputs the runtime versions, counts, and client latency as JSON. A failed request or a mismatched export makes the command exit with an error.
+
+A verification run of the script completed all 72 sessions and 432 requests with zero failures. It retained all 72 final submissions. P95 was 1.83 ms, 13.39 ms, and 59.98 ms for one, four, and eight workers on that run. Treat these as local measurements with run-to-run variation.
+
 [Educator review and pilot guide](https://github.com/shah-hussain-bangash/adaptive-sql-tutor/blob/main/PILOT.md)
