@@ -55,7 +55,9 @@ Choose **Start practice demo** and submit each query in order.
 
 ## Educator review and learner pilot
 
-Review and run the [pilot guide](PILOT.md). Export the records with the same database configuration used to launch the app.
+Use the [educator review packet](docs/SQL-Tutor-Educator-Review-and-Pilot.md) to review the exercises and see the software rehearsal results. Follow the [pilot guide](PILOT.md) to run the learner sessions.
+
+Export the records with the same database configuration used to launch the app.
 
 ```bash
 python app.py export pilot-results.csv
