@@ -1,0 +1,30 @@
+# Educator review and learner pilot
+
+## Review the lesson before inviting learners
+
+Ask an educator or experienced SQL trainer to review the three exercises and practice hints in `lessons.json`. Preserve their comments and a dated record of what changed. This lesson targets learners who already know SELECT and basic join syntax.
+
+| Review question | What to check | Decision or change |
+|---|---|---|
+| Learning objective | Can a learner preserve unmatched rows and explain what happens when a right-table filter is placed in WHERE? | Pending |
+| Exercise equivalence | Do pre-test and post-test use the same skill, with comparable schema and reading difficulty? | Pending |
+| Hint diagnosis | Does each hint use the most likely explanation of the submitted result? | Pending |
+| Hint depth | Does the first hint prompt thinking? Does the second give useful direction without supplying the complete query? | Pending |
+| Edge cases | Are duplicated matches, NULLs and parents with only excluded children represented correctly? | Pending |
+
+Score sample hints for SQL correctness, match to the observed error, usefulness and answer leakage. Keep a few reviewed submissions aside for a final check. Capture the educator's suggested edits and the version used in the pilot.
+
+## Run the pilot
+
+1. Use a fresh database and a fixed app version. Agree on the practice time and eligibility criteria before the session. Let participants know what the app records, that participation is voluntary, and how results will be reported.
+2. Start one **learner pilot** session per participant. The app assigns adaptive or fixed hints independently, so small groups can differ in size. Keep the same instructions, exercises and time allowance in both groups. Avoid extra tutoring during the exercise.
+3. Observe the pre-test, the practice exercise and the unaided final exercise in that order. Allow one assessment submission per stage. Handle a technical interruption consistently and record it separately, without names.
+4. Export the CSV. Report assigned, completed and missing outcomes per group. Use the final exercise pass rate among completers as the primary descriptive outcome, with the relevant denominators. Compare pre-test rates to show baseline differences. Report a sensitivity view using all assigned participants as the denominator, with missing final scores explicitly counted as no recorded pass.
+5. Ask the educator to interpret failures and decide what to change. Report sample size, any imbalance or dropout, and the limits of drawing conclusions from a small pilot. Keep participant records private and publish only aggregates.
+
+| Group | Assigned | Completed | Pre-test passes | Unaided final passes | Final pass rate among completers |
+|---|---:|---:|---:|---:|---:|
+| Adaptive | Pending | Pending | Pending | Pending | Pending |
+| Fixed hint | Pending | Pending | Pending | Pending | Pending |
+
+The app and automated fixtures show that the study can run. This table is reserved for observations from real learners.

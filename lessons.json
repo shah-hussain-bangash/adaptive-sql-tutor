@@ -1,0 +1,49 @@
+{
+  "pre": {
+    "title": "Library loans",
+    "objective": "List every member and their open loans.",
+    "prompt": "Return member name and loan title, in that column order. Keep every member, including those with no open loans. Use NULL for the loan title when there is no match. Keep one row per matching loan. Row order is flexible.",
+    "parent_table": "members", "child_table": "loans", "child_key": "member_id",
+    "item": "title", "status": "open",
+    "parents": [[1,"Amal"],[2,"Bella"],[3,"Chen"],[4,"Dev"]],
+    "children": [[1,1,"The Orchard","open"],[2,1,"Night Sky","closed"],[3,2,"City Maps","closed"],[4,4,"Riverwalk","open"],[5,4,"The Lighthouse","open"]]
+  },
+  "practice": {
+    "title": "Customers and paid orders",
+    "objective": "Keep every customer while matching paid orders.",
+    "prompt": "Return customer name and order item, in that column order. Keep every customer, including those with no paid orders. Use NULL for the order item when there is no match. Keep one row per matching order. Row order is flexible.",
+    "parent_table": "customers", "child_table": "orders", "child_key": "customer_id",
+    "item": "item", "status": "paid",
+    "parents": [[1,"Aisha"],[2,"Ben"],[3,"Chen"],[4,"Dalia"]],
+    "children": [[1,1,"Desk","paid"],[2,1,"Lamp","pending"],[3,2,"Chair","pending"],[4,4,"Monitor","paid"],[5,4,"Keyboard","paid"]]
+  },
+  "post": {
+    "title": "Products and verified shipments",
+    "objective": "Keep all products while matching verified shipments.",
+    "prompt": "Return product name and shipment label, in that column order. Keep every product, including those with no verified shipments. Use NULL for the shipment label when there is no match. Keep one row per matching shipment. Row order is flexible.",
+    "parent_table": "products", "child_table": "shipments", "child_key": "product_id",
+    "item": "label", "status": "verified",
+    "parents": [[1,"Camera"],[2,"Tripod"],[3,"Lens"],[4,"Light"]],
+    "children": [[1,1,"East Depot","verified"],[2,1,"West Depot","draft"],[3,2,"City Depot","draft"],[4,4,"North Depot","verified"],[5,4,"South Depot","verified"]]
+  },
+  "hints": {
+    "fixed": "Check which rows the exercise asks you to preserve and when your query applies the condition on order status.",
+    "inner_join": [
+      "Which table contains every customer? Which join keeps all rows from that table?",
+      "Try keeping customers on the left side of a LEFT JOIN, then check whether the customers without paid orders appear."
+    ],
+    "where_filter": [
+      "What does orders.status contain for a customer with no matching order? Will the WHERE condition keep that row?",
+      "Try applying the paid-status condition when matching orders in the ON clause. Check whether a customer with no paid orders still appears."
+    ],
+    "unfiltered": [
+      "Some returned orders may have the wrong status. Where can you restrict matching orders to the paid ones?",
+      "Try adding the paid-status condition to ON so the join matches only paid orders while still keeping every customer."
+    ],
+    "generic": [
+      "Compare your rows with the exercise requirement. Check a customer with no orders, a customer with only pending orders, and one with multiple paid orders.",
+      "Check the visible rows first. A customer with no qualifying match should still appear once with NULL for the order item."
+    ],
+    "invalid": "Check your SQL and the table and column names shown on the page."
+  }
+}

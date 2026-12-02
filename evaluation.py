@@ -1,0 +1,123 @@
+"""Execute and grade queries against isolated, immutable lesson fixtures."""
+
+from collections import Counter
+from contextlib import closing
+import json
+import math
+from pathlib import Path
+import re
+import sqlite3
+import time
+
+CONTENT = json.loads(Path(__file__).with_name("lessons.json").read_text(encoding="utf-8"))
+STAGES = ("pre", "practice", "post")
+SECOND_PARENTS = [(11, "Rowan"), (12, "Mika"), (13, "Riley"), (14, "Sam")]
+SAFE_FUNCTIONS = {
+    "abs", "avg", "coalesce", "count", "ifnull", "iif", "instr", "length",
+    "lower", "ltrim", "max", "min", "nullif", "replace", "round", "rtrim",
+    "substr", "substring", "sum", "total", "trim", "typeof", "upper",
+}
+MAX_ROWS = 100
+
+
+def dataset(lesson, alternate=False):
+    if not alternate:
+        return lesson["parents"], lesson["children"]
+    status = lesson["status"]
+    return SECOND_PARENTS, [
+        (11, 11, "Delta", status), (12, 11, "Delta", status),
+        (13, 11, "Draft", "excluded"), (14, 12, "Echo", "excluded"),
+        (15, 14, "Foxtrot", status), (16, 14, "Golf", None),
+    ]
+
+
+def tables(stage):
+    lesson = CONTENT[stage]
+    parents, children = dataset(lesson)
+    return [
+        {"name": lesson["parent_table"], "columns": ["id", "name"], "rows": parents},
+        {"name": lesson["child_table"],
+         "columns": ["id", lesson["child_key"], lesson["item"], "status"], "rows": children},
+    ]
+
+
+def expected_rows(lesson, alternate, mistake=None):
+    parents, children = dataset(lesson, alternate)
+    rows = []
+    for parent_id, name in parents:
+        related = [child for child in children if child[1] == parent_id]
+        matching = related if mistake == "unfiltered" else [
+            child for child in related if child[3] == lesson["status"]
+        ]
+        rows.extend((name, child[2]) for child in matching)
+        if not matching and mistake != "dropped_unmatched":
+            rows.append((name, None))
+    return Counter(rows)
+
+
+def execute(lesson, query, alternate=False):
+    parents, children = dataset(lesson, alternate)
+    parent, child = lesson["parent_table"], lesson["child_table"]
+    key, item = lesson["child_key"], lesson["item"]
+    # All identifiers come from the bundled lesson configuration.
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute(f"CREATE TABLE {parent} (id INTEGER, name TEXT)")
+        conn.execute(f"CREATE TABLE {child} (id INTEGER, {key} INTEGER, {item} TEXT, status TEXT)")
+        conn.executemany(f"INSERT INTO {parent} VALUES (?, ?)", parents)
+        conn.executemany(f"INSERT INTO {child} VALUES (?, ?, ?, ?)", children)
+        conn.execute("PRAGMA query_only = ON")
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+        conn.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 4096)
+
+        def authorize(action, target, column, database, _trigger):
+            if action in {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_RECURSIVE}:
+                return sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_READ and target in {parent, child} and database == "main":
+                return sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_FUNCTION and column.lower() in SAFE_FUNCTIONS:
+                return sqlite3.SQLITE_OK
+            return sqlite3.SQLITE_DENY
+
+        deadline = time.monotonic() + 0.1
+        conn.set_authorizer(authorize)
+        conn.set_progress_handler(lambda: int(time.monotonic() >= deadline), 250)
+        cursor = conn.execute(query)
+        if not cursor.description:
+            raise ValueError("Submit a SELECT query.")
+        rows = cursor.fetchmany(MAX_ROWS + 1)
+        if len(rows) > MAX_ROWS:
+            raise ValueError("The query returned too many rows.")
+        if any(isinstance(cell, bytes) or (isinstance(cell, float) and not math.isfinite(cell))
+               for row in rows for cell in row):
+            raise ValueError("Return text or NULL in the result columns.")
+        return [col[0] for col in cursor.description], rows
+
+
+def grade(stage, query):
+    lesson = CONTENT[stage]
+    try:
+        columns, visible = execute(lesson, query)
+        _, alternate = execute(lesson, query, alternate=True)
+    except (sqlite3.Error, ValueError):
+        return {"correct": False, "diagnosis": "invalid", "columns": [], "rows": []}
+    outputs = [Counter(visible), Counter(alternate)]
+    correct = len(columns) == 2 and outputs == [
+        expected_rows(lesson, False), expected_rows(lesson, True)
+    ]
+    diagnosis = "correct" if correct else "generic"
+    if not correct and stage == "practice":
+        if outputs == [expected_rows(lesson, False, "unfiltered"),
+                       expected_rows(lesson, True, "unfiltered")]:
+            diagnosis = "unfiltered"
+        if outputs == [expected_rows(lesson, False, "dropped_unmatched"),
+                       expected_rows(lesson, True, "dropped_unmatched")]:
+            # For this equivalent output shape, use recognizable syntax to choose a hint.
+            syntax = re.sub(r'''--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"''',
+                            " ", query, flags=re.DOTALL).lower()
+            joins = re.findall(r"\bjoin\b", syntax)
+            if len(joins) == 1 and re.search(r"\bleft\s+(?:outer\s+)?join\b", syntax):
+                if re.search(r"\bwhere\b", syntax):
+                    diagnosis = "where_filter"
+            elif len(joins) == 1 and not re.search(r"\b(?:right|full|cross)\s+(?:outer\s+)?join\b", syntax):
+                diagnosis = "inner_join"
+    return {"correct": correct, "diagnosis": diagnosis, "columns": columns, "rows": visible}

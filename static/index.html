@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQL Join Tutor</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/tutor.js" defer></script>
+</head>
+<body>
+  <header><a href="/" class="brand">SQL Join Tutor</a><span id="mode-label"></span></header>
+  <main>
+    <section id="welcome">
+      <h1>Practice SQL joins</h1>
+      <p>Write a query, inspect the rows, and practice keeping records with no match.</p>
+      <div class="actions">
+        <button id="demo">Start practice demo</button>
+        <button id="pilot" class="secondary">Start learner pilot</button>
+      </div>
+      <p class="pilot-note">The pilot records scores and attempt counts without collecting names or saving your SQL. It includes two unaided assessments. Join after the facilitator has explained the study and you agree to take part.</p>
+      <button id="resume" class="secondary" hidden>Resume previous session</button>
+    </section>
+    <section id="lesson" hidden>
+      <p class="stage" id="stage"></p>
+      <h1 id="title"></h1>
+      <p id="prompt"></p>
+      <div class="workspace">
+        <div>
+          <form id="query-form">
+            <label for="query">Your SQL query</label>
+            <textarea id="query" required maxlength="4096" rows="9" spellcheck="false"
+              autocorrect="off" autocapitalize="off" placeholder="SELECT …"></textarea>
+            <div class="actions">
+              <button id="submit" type="submit">Run query</button>
+              <button id="advance" class="secondary" type="button" hidden>Continue to final exercise</button>
+            </div>
+          </form>
+          <section id="feedback" aria-live="polite" hidden>
+            <h2 id="feedback-title"></h2>
+            <p id="hint"></p>
+            <div id="results" class="table-scroll"></div>
+          </section>
+        </div>
+        <aside aria-label="Exercise tables" id="schema"></aside>
+      </div>
+    </section>
+    <section id="done" hidden>
+      <h1>Session complete</h1>
+      <p>Your final exercise was submitted.</p>
+      <button id="restart" class="secondary">Return to start</button>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
