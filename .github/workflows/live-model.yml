@@ -22,8 +22,8 @@ jobs:
           python-version: '3.12'
       - name: Start Ollama and warm the model
         run: |
-          docker run -d --name tutor-ollama -p 127.0.0.1:11434:11434 ollama/ollama@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
-          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:11434/api/version
+          docker run -d --name tutor-ollama -e OLLAMA_HOST=0.0.0.0:11434 -p 127.0.0.1:11434:11434 ollama/ollama@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:11434/api/version
           docker exec tutor-ollama ollama pull "$TUTOR_OLLAMA_MODEL"
           curl -fsS --max-time 90 http://127.0.0.1:11434/api/generate \
             -H 'Content-Type: application/json' \
