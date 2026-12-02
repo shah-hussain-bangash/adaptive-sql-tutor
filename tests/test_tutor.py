@@ -1,4 +1,6 @@
 import csv
+from http.client import HTTPException
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,6 +10,7 @@ from fastapi.testclient import TestClient
 
 import app as tutor
 from evaluation import grade
+from hint_model import choose_hint
 
 INNER = "SELECT c.name,o.item FROM customers c JOIN orders o ON c.id=o.customer_id AND o.status='paid'"
 WHERE = "SELECT c.name,o.item FROM customers c LEFT JOIN orders o ON c.id=o.customer_id WHERE o.status='paid'"
@@ -89,6 +92,55 @@ class TutorTests(unittest.TestCase):
             self.assertEqual(self.client.get(endpoint).status_code, 200)
         data = self.client.get("/api/session/" + self.start("demo")).json()
         self.assertEqual([table["name"] for table in data["lesson"]["tables"]], ["customers", "orders"])
+
+    def test_readiness_reports_database_failure(self):
+        self.assertEqual(self.client.get("/healthz").json(), {"status": "ok"})
+        self.assertEqual(self.client.get("/readyz").json(), {"status": "ready"})
+        with patch.object(tutor, "DATABASE", self.folder / "missing" / "tutor.sqlite3"):
+            response = self.client.get("/readyz")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"detail": "Session database unavailable."})
+
+    def test_model_demo_keeps_pilot_and_grading_deterministic(self):
+        query = INNER + " -- learner content"
+        with patch.dict("os.environ", {"TUTOR_OLLAMA_MODEL": "test-model"}):
+            with patch("hint_model.request_choice", return_value=1) as model:
+                sid = self.start("demo")
+                with self.assertLogs(tutor.LOGGER, level="INFO") as captured:
+                    result = self.attempt(sid, "practice", query)
+                self.assertEqual(result["feedback"]["hint"], tutor.CONTENT["alternate_hints"]["inner_join"][0])
+                self.assertNotIn("learner content", str(model.call_args))
+                self.assertNotIn(sid, captured.output[0])
+                self.assertNotIn("learner content", captured.output[0])
+                self.assertIn("hint_path=model", captured.output[0])
+                self.assertTrue(self.attempt(sid, "practice", CORRECT)["feedback"]["correct"])
+                with patch.object(tutor, "choice", return_value="adaptive"):
+                    sid = self.start("pilot")
+                self.assertNotIn("feedback", self.attempt(sid, "pre", PRE))
+                result = self.attempt(sid, "practice", INNER)
+                self.assertEqual(result["feedback"]["hint"], tutor.HINTS["inner_join"][0])
+                model.assert_called_once()
+
+    def test_model_transport_validates_selection_and_falls_back(self):
+        with patch.dict("os.environ", {"TUTOR_OLLAMA_MODEL": "test-model"}):
+            with patch("hint_model.HTTPConnection") as connect:
+                response = connect.return_value.getresponse.return_value
+                response.status = 200
+                for payload, expected in [
+                    ('{"index":1}', ("alternate", "model")),
+                    ('{"index":true}', ("default", "model_fallback")),
+                    ('{"index":2}', ("default", "model_fallback")),
+                    ('{"index":1,"text":"unexpected"}', ("default", "model_fallback")),
+                ]:
+                    response.read.return_value = json.dumps({"response": payload, "done": True}).encode()
+                    self.assertEqual(choose_hint("inner_join", 0, "default", "alternate"), expected)
+                connect.assert_called_with("127.0.0.1", 11434, timeout=2)
+                method, path, body, _headers = connect.return_value.request.call_args.args
+                self.assertEqual((method, path), ("POST", "/api/generate"))
+                self.assertFalse(json.loads(body)["stream"])
+                connect.return_value.getresponse.side_effect = HTTPException("test failure")
+                self.assertEqual(choose_hint("inner_join", 0, "default", "alternate"),
+                                 ("default", "model_fallback"))
 
 
 if __name__ == "__main__":

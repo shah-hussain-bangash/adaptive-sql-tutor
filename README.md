@@ -15,6 +15,17 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
 On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` and use `py` if your installation does not expose `python`. Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The app works without an AI provider or API key.
 
+## Optional model-assisted hints
+
+The default demo and both pilot groups use the original rule-based hints. To try the model-assisted demo, run Ollama locally, make a model available, set `TUTOR_OLLAMA_MODEL` to its installed name, and start the tutor as above. The tutor calls Ollama on `127.0.0.1:11434` and accepts only a choice between two prewritten hints at the same difficulty level. SQL grading, assessment results and group assignment stay deterministic where applicable. Learner text and identifiers are excluded from the model request. An unavailable model, invalid output or fully occupied model slot falls back to the original hint.
+
+## Local operations
+
+- `/healthz` reports that the service is running. `/readyz` checks that the session database is readable and writable.
+- To collect operational evidence, start Uvicorn with `--no-access-log`. Application logs record attempt stage, hint path and elapsed milliseconds. They exclude queries, learner names, session IDs and assessment scores.
+- GitHub Actions runs the automated suite on Python 3.11 and 3.12. The model provider tests use a simulated local transport. Record live model latency and review the alternate hints with an educator before drawing conclusions about their quality.
+- For a hosted trial, collect service latency, errors and hint fallback counts in the target environment. The current repo documents local verification.
+
 ## Reproduce the demo
 
 Choose **Start practice demo** and submit each query in order.

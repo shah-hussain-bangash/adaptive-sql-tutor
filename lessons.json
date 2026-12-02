@@ -26,6 +26,24 @@
     "parents": [[1,"Camera"],[2,"Tripod"],[3,"Lens"],[4,"Light"]],
     "children": [[1,1,"East Depot","verified"],[2,1,"West Depot","draft"],[3,2,"City Depot","draft"],[4,4,"North Depot","verified"],[5,4,"South Depot","verified"]]
   },
+  "alternate_hints": {
+    "inner_join": [
+      "Compare the customers table with your result. Which customers disappeared, and how could you preserve them?",
+      "Start your LEFT JOIN with customers, then check that Ben and Chen each appear."
+    ],
+    "where_filter": [
+      "Look at Chen, who has no order. What value would the status filter see for that customer?",
+      "Put the paid-status condition in ON and check that customers without paid orders still appear with NULL."
+    ],
+    "unfiltered": [
+      "Inspect the status of the orders you returned. Which ones qualify?",
+      "Restrict matching orders in the ON clause, then check that pending orders disappear while all customers remain."
+    ],
+    "generic": [
+      "Pick three customers: one with no orders, one with only pending orders, and one with several paid orders. Does your output meet the prompt for all three?",
+      "Find one customer with no paid orders. Verify that your output keeps that customer once and shows a NULL item."
+    ]
+  },
   "hints": {
     "fixed": "Check which rows the exercise asks you to preserve and when your query applies the condition on order status.",
     "inner_join": [

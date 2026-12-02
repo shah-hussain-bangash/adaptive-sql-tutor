@@ -2,11 +2,13 @@
 
 from contextlib import contextmanager
 import csv
+import logging
 import os
 from pathlib import Path
 from secrets import choice, token_hex
 import sqlite3
 import sys
+from time import perf_counter
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -14,10 +16,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from evaluation import CONTENT, STAGES, grade, tables
+from hint_model import choose_hint
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get("TUTOR_DATABASE", ROOT / "tutor.sqlite3"))
 HINTS = CONTENT["hints"]
+LOGGER = logging.getLogger("uvicorn.error")
 app = FastAPI(title="SQL Join Tutor", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
@@ -78,6 +82,22 @@ def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/readyz")
+def readiness():
+    try:
+        with database(write=True) as conn:
+            conn.execute("UPDATE sessions SET stage = stage WHERE 0")
+    except sqlite3.Error:
+        LOGGER.warning("tutor_database_unavailable")
+        raise HTTPException(503, "Session database unavailable.") from None
+    return {"status": "ready"}
+
+
 @app.post("/api/sessions/{mode}", status_code=201)
 def start(mode: str):
     if mode not in {"demo", "pilot"}:
@@ -99,11 +119,27 @@ def get_session(session_id: str):
 
 @app.post("/api/session/{session_id}/attempt")
 def submit(session_id: str, attempt: Attempt):
+    started = perf_counter()
     with database() as conn:
         original = session(conn, session_id)
         if original["stage"] != attempt.stage or attempt.stage not in STAGES:
             raise HTTPException(409, "The exercise has changed. Refresh your session.")
     result = grade(attempt.stage, attempt.query)
+    hint = None
+    hint_path = "none"
+    diagnosis = result["diagnosis"]
+    streak = original["diagnosis_streak"] + 1 if original["last_diagnosis"] == diagnosis else 1
+    if attempt.stage == "practice" and not result["correct"]:
+        if diagnosis == "invalid":
+            hint, hint_path = HINTS["invalid"], "invalid"
+        elif original["arm"] == "fixed":
+            hint, hint_path = HINTS["fixed"], "fixed"
+        else:
+            level = min(streak - 1, 1)
+            hint, hint_path = HINTS[diagnosis][level], "rule"
+            if original["mode"] == "demo":
+                alternate = CONTENT["alternate_hints"][diagnosis][level]
+                hint, hint_path = choose_hint(diagnosis, level, hint, alternate)
     with database(write=True) as conn:
         row = session(conn, session_id)
         if row["stage"] != attempt.stage or row["practice_attempts"] != original["practice_attempts"]:
@@ -115,23 +151,18 @@ def submit(session_id: str, attempt: Attempt):
             conn.execute("UPDATE sessions SET post_correct = ?, stage = 'done' WHERE id = ?",
                          (result["correct"], session_id))
         else:
-            diagnosis = result["diagnosis"]
-            streak = row["diagnosis_streak"] + 1 if row["last_diagnosis"] == diagnosis else 1
-            hint = None
-            if diagnosis == "invalid":
-                hint = HINTS["invalid"]
-            elif not result["correct"]:
-                hint = HINTS["fixed"] if row["arm"] == "fixed" else HINTS[diagnosis][min(streak - 1, 1)]
             conn.execute("""
                 UPDATE sessions SET practice_attempts = practice_attempts + 1,
                 practice_correct = MAX(practice_correct, ?),
                 last_diagnosis = ?, diagnosis_streak = ? WHERE id = ?
             """, (result["correct"], diagnosis, streak, session_id))
-            return {"session": view(session(conn, session_id)),
-                    "feedback": {"correct": result["correct"], "hint": hint,
-                                 "columns": result["columns"], "rows": result["rows"]}}
-        # Assessment submissions advance immediately and disclose no grading feedback.
-        return {"session": view(session(conn, session_id))}
+        response = {"session": view(session(conn, session_id))}
+    if attempt.stage == "practice":
+        response["feedback"] = {"correct": result["correct"], "hint": hint,
+                                "columns": result["columns"], "rows": result["rows"]}
+    LOGGER.info("tutor_attempt stage=%s hint_path=%s elapsed_ms=%.2f",
+                attempt.stage, hint_path, (perf_counter() - started) * 1000)
+    return response
 
 
 @app.post("/api/session/{session_id}/advance")
