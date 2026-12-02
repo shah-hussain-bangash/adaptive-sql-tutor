@@ -121,3 +121,59 @@ def grade(stage, query):
             elif len(joins) == 1 and not re.search(r"\b(?:right|full|cross)\s+(?:outer\s+)?join\b", syntax):
                 diagnosis = "inner_join"
     return {"correct": correct, "diagnosis": diagnosis, "columns": columns, "rows": visible}
+
+
+def validate_content(content):
+    """Check editable lesson fixtures and hints before starting a pilot."""
+    for stage in STAGES:
+        lesson = content[stage]
+        for field in ("title", "objective", "prompt", "status"):
+            if not isinstance(lesson[field], str) or not lesson[field].strip():
+                raise ValueError(f"{stage}: {field} must contain text.")
+        identifiers = [lesson[field] for field in ("parent_table", "child_table", "child_key", "item")]
+        if any(not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", value)
+               for value in identifiers):
+            raise ValueError(f"{stage}: table and column names must be lowercase SQL identifiers.")
+        parent, child, key, item = identifiers
+        status = lesson["status"].replace("'", "''")
+        reference = (f"SELECT p.name, c.{item} FROM {parent} p LEFT JOIN {child} c "
+                     f"ON p.id = c.{key} AND c.status = '{status}'")
+        for alternate in (False, True):
+            parents, children = dataset(lesson, alternate)
+            location = f"{stage} ({'alternate' if alternate else 'visible'} fixture)"
+            parent_ids = {row[0] for row in parents}
+            if len(parent_ids) != len(parents) or len({row[0] for row in children}) != len(children):
+                raise ValueError(f"{location}: fixture identifiers must be unique within each table.")
+            children_by_parent = {row[1] for row in children}
+            qualifying = Counter(row[1] for row in children if row[3] == lesson["status"])
+            if children_by_parent - parent_ids:
+                raise ValueError(f"{location}: a child refers to a missing parent.")
+            if not (parent_ids - children_by_parent and children_by_parent - qualifying.keys()
+                    and any(count > 1 for count in qualifying.values())):
+                raise ValueError(f"{location}: include no child, only excluded children, and multiple qualifying children.")
+            _, rows = execute(lesson, reference, alternate)
+            if Counter(rows) != expected_rows(lesson, alternate):
+                raise ValueError(f"{location}: reference query disagrees with the expected rows.")
+
+    for field in ("fixed", "invalid"):
+        text = content["hints"][field]
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"hints: {field} must contain text.")
+    for section in ("hints", "alternate_hints"):
+        for diagnosis in ("inner_join", "where_filter", "unfiltered", "generic"):
+            levels = content[section][diagnosis]
+            if (
+                not isinstance(levels, list)
+                or len(levels) != 2
+                or any(not isinstance(text, str) or not text.strip() for text in levels)
+                or levels[0].strip() == levels[1].strip()
+            ):
+                raise ValueError(f"{section}: {diagnosis} requires two distinct, nonempty hint levels.")
+
+
+if __name__ == "__main__":
+    try:
+        validate_content(CONTENT)
+    except (KeyError, TypeError, IndexError, ValueError, sqlite3.Error) as error:
+        raise SystemExit(f"Lesson validation failed: {error}") from None
+    print("Validated three lesson stages, both fixture sets, and both hint banks.")
