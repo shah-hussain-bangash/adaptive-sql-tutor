@@ -2,6 +2,7 @@ import csv
 from http.client import HTTPException
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -92,6 +93,32 @@ class TutorTests(unittest.TestCase):
             self.assertEqual(self.client.get(endpoint).status_code, 200)
         data = self.client.get("/api/session/" + self.start("demo")).json()
         self.assertEqual([table["name"] for table in data["lesson"]["tables"]], ["customers", "orders"])
+
+    def test_second_scenario_persists_and_uses_its_own_hints(self):
+        catalog = self.client.get("/api/practice-scenarios").json()
+        self.assertEqual([entry["id"] for entry in catalog], ["customers", "inventory"])
+        response = self.client.post("/api/sessions/demo?scenario=inventory")
+        self.assertEqual(response.status_code, 201)
+        sid = response.json()["id"]
+        data = self.client.get(f"/api/session/{sid}").json()
+        self.assertEqual([table["name"] for table in data["lesson"]["tables"]], ["catalog", "stock"])
+        base = "SELECT c.name,s.warehouse FROM catalog c LEFT JOIN stock s ON c.id=s.product_id"
+        bad = self.attempt(sid, "practice", base + " WHERE s.status='available'")
+        self.assertIn("stock.status", bad["feedback"]["hint"])
+        good = self.attempt(sid, "practice", base + " AND s.status='available'")
+        self.assertTrue(good["feedback"]["correct"])
+        self.assertIn(["Pencil", None], good["feedback"]["rows"])
+        self.assertEqual(self.client.post("/api/sessions/demo?scenario=missing").status_code, 404)
+        self.assertEqual(self.client.post("/api/sessions/pilot?scenario=inventory").status_code, 422)
+
+    def test_existing_session_database_keeps_default_scenario(self):
+        sid = self.start("demo")
+        with sqlite3.connect(tutor.DATABASE) as database:
+            database.execute("ALTER TABLE sessions DROP COLUMN scenario")
+        response = self.client.get(f"/api/session/{sid}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["lesson"]["title"], "Customers and paid orders")
+        self.assertTrue(self.attempt(sid, "practice", CORRECT)["feedback"]["correct"])
 
     def test_readiness_reports_database_failure(self):
         self.assertEqual(self.client.get("/healthz").json(), {"status": "ok"})

@@ -11,6 +11,7 @@ import time
 
 CONTENT = json.loads(Path(__file__).with_name("lessons.json").read_text(encoding="utf-8"))
 STAGES = ("pre", "practice", "post")
+DEFAULT_SCENARIO = "customers"
 SECOND_PARENTS = [(11, "Rowan"), (12, "Mika"), (13, "Riley"), (14, "Sam")]
 SAFE_FUNCTIONS = {
     "abs", "avg", "coalesce", "count", "ifnull", "iif", "instr", "length",
@@ -31,8 +32,23 @@ def dataset(lesson, alternate=False):
     ]
 
 
-def tables(stage):
-    lesson = CONTENT[stage]
+def practice_catalog(content):
+    return {
+        DEFAULT_SCENARIO: {"lesson": content["practice"], "hints": content["hints"],
+                           "alternate_hints": content["alternate_hints"]},
+        **content.get("practice_scenarios", {}),
+    }
+
+
+PRACTICE = practice_catalog(CONTENT)
+
+
+def exercise(stage, scenario=DEFAULT_SCENARIO):
+    return PRACTICE[scenario]["lesson"] if stage == "practice" else CONTENT[stage]
+
+
+def tables(stage, scenario=DEFAULT_SCENARIO):
+    lesson = exercise(stage, scenario)
     parents, children = dataset(lesson)
     return [
         {"name": lesson["parent_table"], "columns": ["id", "name"], "rows": parents},
@@ -93,8 +109,8 @@ def execute(lesson, query, alternate=False):
         return [col[0] for col in cursor.description], rows
 
 
-def grade(stage, query):
-    lesson = CONTENT[stage]
+def grade(stage, query, scenario=DEFAULT_SCENARIO):
+    lesson = exercise(stage, scenario)
     try:
         columns, visible = execute(lesson, query)
         _, alternate = execute(lesson, query, alternate=True)
@@ -125,8 +141,13 @@ def grade(stage, query):
 
 def validate_content(content):
     """Check editable lesson fixtures and hints before starting a pilot."""
-    for stage in STAGES:
-        lesson = content[stage]
+    scenarios = content.get("practice_scenarios", {})
+    if DEFAULT_SCENARIO in scenarios or any(not re.fullmatch(r"[a-z][a-z0-9-]*", key) for key in scenarios):
+        raise ValueError("Practice scenario identifiers must be distinct lowercase slugs.")
+    catalog = practice_catalog(content)
+    lessons = {stage: content[stage] for stage in STAGES if stage != "practice"}
+    lessons.update({f"practice {key}": entry["lesson"] for key, entry in catalog.items()})
+    for stage, lesson in lessons.items():
         for field in ("title", "objective", "prompt", "status"):
             if not isinstance(lesson[field], str) or not lesson[field].strip():
                 raise ValueError(f"{stage}: {field} must contain text.")
@@ -159,16 +180,17 @@ def validate_content(content):
         text = content["hints"][field]
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"hints: {field} must contain text.")
-    for section in ("hints", "alternate_hints"):
-        for diagnosis in ("inner_join", "where_filter", "unfiltered", "generic"):
-            levels = content[section][diagnosis]
-            if (
-                not isinstance(levels, list)
-                or len(levels) != 2
-                or any(not isinstance(text, str) or not text.strip() for text in levels)
-                or levels[0].strip() == levels[1].strip()
-            ):
-                raise ValueError(f"{section}: {diagnosis} requires two distinct, nonempty hint levels.")
+    for scenario, entry in catalog.items():
+        for section in ("hints", "alternate_hints"):
+            for diagnosis in ("inner_join", "where_filter", "unfiltered", "generic"):
+                levels = entry[section][diagnosis]
+                if (
+                    not isinstance(levels, list)
+                    or len(levels) != 2
+                    or any(not isinstance(text, str) or not text.strip() for text in levels)
+                    or levels[0].strip() == levels[1].strip()
+                ):
+                    raise ValueError(f"{scenario} {section}: {diagnosis} requires two distinct, nonempty hint levels.")
 
 
 if __name__ == "__main__":
@@ -176,4 +198,4 @@ if __name__ == "__main__":
         validate_content(CONTENT)
     except (KeyError, TypeError, IndexError, ValueError, sqlite3.Error) as error:
         raise SystemExit(f"Lesson validation failed: {error}") from None
-    print("Validated three lesson stages, both fixture sets, and both hint banks.")
+    print(f"Validated both assessments and {len(PRACTICE)} practice scenarios, including fixtures and hints.")

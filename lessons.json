@@ -63,5 +63,105 @@
       "Check the visible rows first. A customer with no qualifying match should still appear once with NULL for the order item."
     ],
     "invalid": "Check your SQL and the table and column names shown on the page."
+  },
+  "practice_scenarios": {
+    "inventory": {
+      "lesson": {
+        "title": "Products and available stock",
+        "objective": "Keep every product while matching available stock records.",
+        "prompt": "Return product name and warehouse, in that column order. Keep every product, including those with no available stock. Use NULL for the warehouse when there is no match. Keep one row per available stock record. Row order is flexible.",
+        "parent_table": "catalog",
+        "child_table": "stock",
+        "child_key": "product_id",
+        "item": "warehouse",
+        "status": "available",
+        "parents": [
+          [
+            1,
+            "Notebook"
+          ],
+          [
+            2,
+            "Pencil"
+          ],
+          [
+            3,
+            "Ruler"
+          ],
+          [
+            4,
+            "Folder"
+          ]
+        ],
+        "children": [
+          [
+            1,
+            1,
+            "North",
+            "available"
+          ],
+          [
+            2,
+            1,
+            "East",
+            "reserved"
+          ],
+          [
+            3,
+            2,
+            "West",
+            "reserved"
+          ],
+          [
+            4,
+            4,
+            "East",
+            "available"
+          ],
+          [
+            5,
+            4,
+            "South",
+            "available"
+          ]
+        ]
+      },
+      "hints": {
+        "inner_join": [
+          "Which table lists every product, even when it has no stock record? Which join preserves those rows?",
+          "Put catalog on the left of a LEFT JOIN. Then check that every product appears."
+        ],
+        "where_filter": [
+          "What value does stock.status have when a product has no matching record? What does WHERE do with that row?",
+          "Move the availability condition into ON. Then check that Pencil and Ruler appear with NULL warehouses."
+        ],
+        "unfiltered": [
+          "Inspect the warehouses in your result. Are any rows from reserved stock?",
+          "Apply the availability condition in ON so reserved stock does not match and products still remain."
+        ],
+        "generic": [
+          "Compare a product with no stock, one with only reserved stock, and one with several available records.",
+          "Check that each product with no available match appears once with a NULL warehouse."
+        ]
+      },
+      "alternate_hints": {
+        "inner_join": [
+          "Look at Ruler. What kind of join would keep it even though no row in stock refers to it?",
+          "Start the LEFT JOIN from catalog. Inspect the returned names for any missing products."
+        ],
+        "where_filter": [
+          "Think about the status of an unmatched row. Can it satisfy a filter for available stock in WHERE?",
+          "Place the stock status condition in ON. Verify that the result keeps products with no available stock."
+        ],
+        "unfiltered": [
+          "Pick a stock record marked reserved. Should its warehouse appear for that product?",
+          "Filter the matches in ON to available stock. Keep all rows from catalog."
+        ],
+        "generic": [
+          "Pick one product at a time and trace which stock records should match.",
+          "Verify the unmatched products before looking at products with multiple qualifying records."
+        ]
+      }
+    }
   }
 }

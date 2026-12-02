@@ -31,6 +31,21 @@ form, #feedback, aside section {
   padding: 1rem; margin: 0 0 1rem;
 }
 label { display: block; font-weight: 700; margin-bottom: .65rem; }
+select {
+  appearance: none;
+  font: inherit;
+  color: #e1f0ff;
+  background: #090f1b;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  padding: .65rem 2.5rem .65rem .75rem;
+  max-width: 100%;
+  background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+    linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+  background-position: right 1.25rem center, right .9rem center;
+  background-size: .35rem .35rem;
+  background-repeat: no-repeat;
+}
 textarea {
   width: 100%; min-height: 12rem; resize: vertical; border: 1px solid var(--border);
   background: #090f1b; color: #e1f0ff; border-radius: .5rem; padding: .8rem;

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from evaluation import CONTENT, STAGES, grade, tables
+from evaluation import CONTENT, DEFAULT_SCENARIO, PRACTICE, STAGES, exercise, grade, tables
 from hint_model import choose_hint
 
 ROOT = Path(__file__).resolve().parent
@@ -42,9 +42,17 @@ def database(write=False):
                 practice_correct INTEGER NOT NULL DEFAULT 0,
                 practice_attempts INTEGER NOT NULL DEFAULT 0,
                 last_diagnosis TEXT,
-                diagnosis_streak INTEGER NOT NULL DEFAULT 0
+                diagnosis_streak INTEGER NOT NULL DEFAULT 0,
+                scenario TEXT NOT NULL DEFAULT 'customers'
             )
         """)
+        if "scenario" not in {column["name"] for column in conn.execute("PRAGMA table_info(sessions)")}:
+            # Serialize upgrades of session databases created by earlier versions.
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                columns = {column["name"] for column in conn.execute("PRAGMA table_info(sessions)")}
+                if "scenario" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN scenario TEXT NOT NULL DEFAULT 'customers'")
         if write:
             conn.execute("BEGIN IMMEDIATE")
         with conn:
@@ -66,9 +74,10 @@ def view(row):
             "practice_correct": bool(row["practice_correct"]),
             "practice_attempts": row["practice_attempts"]}
     if stage in STAGES:
-        lesson = CONTENT[stage]
+        scenario = row["scenario"]
+        lesson = exercise(stage, scenario)
         data["lesson"] = {key: lesson[key] for key in ("title", "objective", "prompt")}
-        data["lesson"]["tables"] = tables(stage)
+        data["lesson"]["tables"] = tables(stage, scenario)
     return data
 
 
@@ -99,16 +108,26 @@ def readiness():
 
 
 @app.post("/api/sessions/{mode}", status_code=201)
-def start(mode: str):
+def start(mode: str, scenario: str | None = None):
     if mode not in {"demo", "pilot"}:
         raise HTTPException(404, "Unknown mode.")
+    if mode == "pilot" and scenario is not None:
+        raise HTTPException(422, "The learner pilot uses its fixed lesson sequence.")
+    scenario = DEFAULT_SCENARIO if scenario is None else scenario
+    if scenario not in PRACTICE:
+        raise HTTPException(404, "Unknown practice scenario.")
     arm = "adaptive" if mode == "demo" else choice(("adaptive", "fixed"))
     stage = "practice" if mode == "demo" else "pre"
     session_id = token_hex(16)
     with database(write=True) as conn:
-        conn.execute("INSERT INTO sessions (id, mode, arm, stage) VALUES (?, ?, ?, ?)",
-                     (session_id, mode, arm, stage))
+        conn.execute("INSERT INTO sessions (id, mode, arm, stage, scenario) VALUES (?, ?, ?, ?, ?)",
+                     (session_id, mode, arm, stage, scenario))
         return view(session(conn, session_id))
+
+
+@app.get("/api/practice-scenarios")
+def practice_scenarios():
+    return [{"id": key, "title": entry["lesson"]["title"]} for key, entry in PRACTICE.items()]
 
 
 @app.get("/api/session/{session_id}")
@@ -124,7 +143,8 @@ def submit(session_id: str, attempt: Attempt):
         original = session(conn, session_id)
         if original["stage"] != attempt.stage or attempt.stage not in STAGES:
             raise HTTPException(409, "The exercise has changed. Refresh your session.")
-    result = grade(attempt.stage, attempt.query)
+    scenario = original["scenario"]
+    result = grade(attempt.stage, attempt.query, scenario)
     hint = None
     hint_path = "none"
     diagnosis = result["diagnosis"]
@@ -136,9 +156,10 @@ def submit(session_id: str, attempt: Attempt):
             hint, hint_path = HINTS["fixed"], "fixed"
         else:
             level = min(streak - 1, 1)
-            hint, hint_path = HINTS[diagnosis][level], "rule"
+            scenario_content = PRACTICE[scenario]
+            hint, hint_path = scenario_content["hints"][diagnosis][level], "rule"
             if original["mode"] == "demo":
-                alternate = CONTENT["alternate_hints"][diagnosis][level]
+                alternate = scenario_content["alternate_hints"][diagnosis][level]
                 hint, hint_path = choose_hint(diagnosis, level, hint, alternate)
     with database(write=True) as conn:
         row = session(conn, session_id)

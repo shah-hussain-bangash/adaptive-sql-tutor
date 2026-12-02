@@ -101,9 +101,18 @@ async function run(action) {
   }
 }
 
-for (const mode of ["demo", "pilot"]) {
-  byId(mode).addEventListener("click", () => run(async () => show(await request("/api/sessions/" + mode, "POST"))));
-}
+const scenario = byId("scenario");
+request("/api/practice-scenarios").then((items) => {
+  for (const item of items) scenario.add(new Option(item.title, item.id));
+  byId("scenario-picker").hidden = !items.length;
+}).catch(() => {
+  // The default demo is still available when the catalog cannot be loaded.
+});
+byId("demo").addEventListener("click", () => run(async () => {
+  const selection = scenario.value ? "?scenario=" + encodeURIComponent(scenario.value) : "";
+  show(await request("/api/sessions/demo" + selection, "POST"));
+}));
+byId("pilot").addEventListener("click", () => run(async () => show(await request("/api/sessions/pilot", "POST"))));
 const saved = sessionStorage.getItem("sql-tutor-session");
 if (saved) {
   byId("resume").hidden = false;

@@ -25,6 +25,8 @@ python -m unittest discover -s tests -v
 
 The content check runs a reference query against the visible and alternate data in each stage. It checks the unmatched-row examples and the two hint levels for every supported mistake. An educator still reviews whether the wording teaches the intended concept. Record their approved changes in a commit and use that revision for every participant in the pilot.
 
+For a standalone demo scenario, add a new slug under `practice_scenarios` in `lessons.json` using the inventory entry as a template. Supply the lesson, its fixtures and both hint banks. Keep existing scenario IDs available while sessions using them are active. The catalog exposes the new scenario after restart. The pilot uses its fixed Customers and paid orders scenario between the two assessments.
+
 ## Run the pilot
 
 1. Use a fresh database and a fixed app version. Agree on the practice time and eligibility criteria before the session. Let participants know what the app records, that participation is voluntary, and how results will be reported.

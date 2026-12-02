@@ -16,6 +16,10 @@ flowchart TD
     Retry --> Query
 ```
 
+## Practice scenarios
+
+Choose **Customers and paid orders** or **Products and available stock**, then select **Start practice demo**. Both scenarios teach filtering a `LEFT JOIN` while retaining unmatched rows. Each has its own sample data and hints. The learner pilot continues to use the original fixed sequence.
+
 ## Run locally
 
 Requires Python 3.11 or newer. From this folder, create and activate a virtual environment, then install the dependencies and start the server.
