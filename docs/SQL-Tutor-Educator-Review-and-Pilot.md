@@ -19,6 +19,17 @@
 
 **Suggested hint rubric** · For each sample, score SQL accuracy, match to the mistake, clarity, and answer leakage. Use pass or revise for each criterion. Record the suggested wording and why it helps. Ask the educator to record the review date and approve the lesson revision before the participant sessions.
 
+## Record the educator's decision
+
+Give the reviewer the lesson revision, both assessment prompts, and the fixed and adaptive hint sequences. Ask them to score the same three examples independently: an inner join, a right-table filter in WHERE after a left join, and a repeat of that mistake. Review the reference output against unmatched parents and duplicate matching rows.
+
+| Record | Fill in after independent review |
+| --- | --- |
+| Review date, instructor role and lesson commit | Pending |
+| Assessment equivalence and hint feedback | Pending |
+| Approved or revise, with reason | Pending |
+| Tutor change made in response and follow-up commit | Pending |
+
 ## Software rehearsal
 
 A temporary test database was used with scripted SQL attempts. Each group included one passing and one failing final submission. One adaptive session stopped after the pre-test. Group assignment was forced for this rehearsal so both paths were exercised.

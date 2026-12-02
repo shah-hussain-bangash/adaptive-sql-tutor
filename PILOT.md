@@ -52,6 +52,17 @@ The browser displays the invitation field when the option is enabled. A valid co
 
 Keep private network or authenticated gateway access for a hosted trial. The code restricts enrollment. Continue to use the existing facilitator access and retention rules for live sessions. An unreadable file must be fixed before inviting learners. If you run the container, mount only the digest file readably for UID 10001 and set the environment variable to its in-container path. Keep the same database through restarts so used codes stay used.
 
+## Record the learner evidence
+
+Before starting, record the approved lesson commit, facilitator and scheduled time window. After the pilot, keep a private record of how many participants were invited, how many started, how many completed, and the reason for any interrupted session when known. Avoid joining the private invite list to the published aggregate.
+
+| Evidence | Fill in after the learner sessions |
+| --- | --- |
+| Tested release, educator decision and date range | Pending |
+| Assigned and completed counts by group | Pending |
+| Unassisted final pass counts and missing outcomes by group | Pending |
+| Group comparison, uncertainty and facilitator interpretation | Pending |
+
 ## Summarize the export
 
 From the same environment used to run the pilot, export the CSV and print its aggregate summary.

@@ -14,6 +14,10 @@ A warmed Ollama model selected an approved hint on eight of eight scripted attem
 | Hosted operation | Target environment and revision, measurement window, total attempts, request latency, error count, and hint fallback count when using a model. | Pending a private hosted trial |
 | Workplace leadership | The decision owner, participating team roles, contribution to alignment or mentoring, and an approved metric measured over a stated period. | Existing technical decision evidence. Cross-team scope and measured rollout outcome remain pending. |
 
+### Pilot preparation verified
+
+The [educator packet](SQL-Tutor-Educator-Review-and-Pilot.md#record-the-educators-decision) includes a decision record. The [facilitator guide](../PILOT.md#record-the-learner-evidence) lists the aggregate learner evidence to capture. The [invitation-only rehearsal](SQL-Tutor-Local-Pilot-Load-Check.md#invitation-only-restart-rehearsal) verified local enrollment, restart and export. The review, learner outcomes and hosted results remain pending.
+
 ### Pilot result to report
 
 Use the existing [pilot guide and reporting command](https://github.com/shah-hussain-bangash/adaptive-sql-tutor/blob/main/PILOT.md#summarize-the-export). Both groups receive the same exercises and time allowance. The final exercise uses a fresh scenario and is unaided.
