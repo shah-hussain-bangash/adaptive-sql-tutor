@@ -102,7 +102,7 @@ Choose **Start practice demo** and submit each query in order.
 
 ## Educator review and learner pilot
 
-Use the [educator review packet](docs/SQL-Tutor-Educator-Review-and-Pilot.md) to review the exercises and see the software rehearsal results. Follow the [pilot guide](PILOT.md) to run the learner sessions.
+Use the [educator review packet](docs/SQL-Tutor-Educator-Review-and-Pilot.md) to review the exercises and see the software rehearsal results. Follow the [pilot guide](PILOT.md) to run learner sessions and [issue one-use invitations](PILOT.md#restrict-pilot-enrollment).
 
 The [DataCamp evidence packet](docs/DataCamp-Remaining-Evidence.md) links verified results and lists the remaining educator, learner, and hosted-trial evidence.
 

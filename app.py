@@ -10,13 +10,14 @@ import sqlite3
 import sys
 from time import perf_counter
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from evaluation import CONTENT, DEFAULT_SCENARIO, PRACTICE, STAGES, exercise, grade, tables
 from hint_model import choose_hint
+from pilot_invites import CODE, digest, load_allowlist
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get("TUTOR_DATABASE", ROOT / "tutor.sqlite3"))
@@ -96,8 +97,25 @@ def health():
     return {"status": "ok"}
 
 
+def pilot_allowlist():
+    path = os.environ.get("TUTOR_PILOT_INVITE_FILE")
+    if path is None:
+        return None
+    try:
+        return load_allowlist(path)
+    except (OSError, ValueError):
+        LOGGER.warning("tutor_pilot_invites_unavailable")
+        raise HTTPException(503, "Pilot enrollment is unavailable.") from None
+
+
+@app.get("/api/pilot-enrollment")
+def pilot_enrollment():
+    return {"invite_required": "TUTOR_PILOT_INVITE_FILE" in os.environ}
+
+
 @app.get("/readyz")
 def readiness():
+    pilot_allowlist()
     try:
         with database(write=True) as conn:
             conn.execute("UPDATE sessions SET stage = stage WHERE 0")
@@ -108,7 +126,7 @@ def readiness():
 
 
 @app.post("/api/sessions/{mode}", status_code=201)
-def start(mode: str, scenario: str | None = None):
+def start(mode: str, scenario: str | None = None, x_pilot_invite: str | None = Header(default=None)):
     if mode not in {"demo", "pilot"}:
         raise HTTPException(404, "Unknown mode.")
     if mode == "pilot" and scenario is not None:
@@ -116,10 +134,24 @@ def start(mode: str, scenario: str | None = None):
     scenario = DEFAULT_SCENARIO if scenario is None else scenario
     if scenario not in PRACTICE:
         raise HTTPException(404, "Unknown practice scenario.")
+    invite_hash = None
+    if mode == "pilot":
+        allowed = pilot_allowlist()
+        if allowed is not None:
+            if not x_pilot_invite or not CODE.fullmatch(x_pilot_invite):
+                raise HTTPException(403, "A valid unused pilot code is required.")
+            invite_hash = digest(x_pilot_invite)
+            if invite_hash not in allowed:
+                raise HTTPException(403, "A valid unused pilot code is required.")
     arm = "adaptive" if mode == "demo" else choice(("adaptive", "fixed"))
     stage = "practice" if mode == "demo" else "pre"
     session_id = token_hex(16)
     with database(write=True) as conn:
+        if invite_hash is not None:
+            conn.execute("CREATE TABLE IF NOT EXISTS redeemed_invites (digest TEXT PRIMARY KEY)")
+            redeemed = conn.execute("INSERT OR IGNORE INTO redeemed_invites (digest) VALUES (?)", (invite_hash,))
+            if not redeemed.rowcount:
+                raise HTTPException(403, "A valid unused pilot code is required.")
         conn.execute("INSERT INTO sessions (id, mode, arm, stage, scenario) VALUES (?, ?, ?, ?, ?)",
                      (session_id, mode, arm, stage, scenario))
         return view(session(conn, session_id))

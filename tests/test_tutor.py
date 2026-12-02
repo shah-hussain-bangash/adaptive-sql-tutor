@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from http.client import HTTPException
 import json
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 import app as tutor
 from evaluation import grade
 from hint_model import choose_hint
+from pilot_invites import digest
 
 INNER = "SELECT c.name,o.item FROM customers c JOIN orders o ON c.id=o.customer_id AND o.status='paid'"
 WHERE = "SELECT c.name,o.item FROM customers c LEFT JOIN orders o ON c.id=o.customer_id WHERE o.status='paid'"
@@ -147,6 +149,35 @@ class TutorTests(unittest.TestCase):
                 result = self.attempt(sid, "practice", INNER)
                 self.assertEqual(result["feedback"]["hint"], tutor.HINTS["inner_join"][0])
                 model.assert_called_once()
+
+    def test_invite_can_be_redeemed_only_once_even_concurrently(self):
+        code = "A" * 24
+        allowlist = self.folder / "invite-digests.txt"
+        allowlist.write_text(digest(code) + "\n", encoding="ascii")
+        with patch.dict("os.environ", {"TUTOR_PILOT_INVITE_FILE": str(allowlist)}):
+            self.assertEqual(self.client.get("/api/pilot-enrollment").json(), {"invite_required": True})
+            self.assertEqual(self.client.post("/api/sessions/pilot").status_code, 403)
+            self.assertEqual(self.client.post("/api/sessions/pilot", headers={"X-Pilot-Invite": "B" * 24}).status_code, 403)
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                outcomes = list(workers.map(
+                    lambda _: self.client.post("/api/sessions/pilot", headers={"X-Pilot-Invite": code}), range(2)
+                ))
+            self.assertEqual(sorted(response.status_code for response in outcomes), [201, 403])
+            created = next(response.json() for response in outcomes if response.status_code == 201)
+            self.assertEqual(created["stage"], "pre")
+            self.assertEqual(self.client.get("/api/session/" + created["id"]).status_code, 200)
+            self.assertEqual(self.client.post("/api/sessions/demo").status_code, 201)
+            self.assertEqual(self.client.post("/api/sessions/pilot", headers={"X-Pilot-Invite": code}).status_code, 403)
+        with tutor.database() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM sessions WHERE mode = 'pilot'").fetchone()[0], 1)
+
+    def test_bad_invite_file_stops_pilot_and_readiness(self):
+        allowlist = self.folder / "invite-digests.txt"
+        allowlist.write_text("not-a-digest\n", encoding="ascii")
+        with patch.dict("os.environ", {"TUTOR_PILOT_INVITE_FILE": str(allowlist)}):
+            self.assertEqual(self.client.get("/readyz").status_code, 503)
+            self.assertEqual(self.client.post("/api/sessions/pilot").status_code, 503)
+            self.assertEqual(self.client.post("/api/sessions/demo").status_code, 201)
 
     def test_model_transport_validates_selection_and_falls_back(self):
         with patch.dict("os.environ", {"TUTOR_OLLAMA_MODEL": "test-model"}):

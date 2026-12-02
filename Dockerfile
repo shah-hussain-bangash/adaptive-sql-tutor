@@ -10,7 +10,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt \
     && mkdir /data \
     && chown 10001:10001 /data
 
-COPY app.py evaluation.py hint_model.py lessons.json pilot_summary.py ./
+COPY app.py evaluation.py hint_model.py lessons.json pilot_summary.py pilot_invites.py ./
 COPY static/ ./static/
 
 USER 10001:10001

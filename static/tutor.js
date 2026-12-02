@@ -28,10 +28,10 @@ function makeTable(columns, rows) {
   return table;
 }
 
-async function request(path, method = "GET", data) {
-  const options = {method, cache: "no-store"};
+async function request(path, method = "GET", data, headers = {}) {
+  const options = {method, cache: "no-store", headers};
   if (data) {
-    options.headers = {"Content-Type": "application/json"};
+    options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(data);
   }
   const response = await fetch(path, options);
@@ -112,7 +112,20 @@ byId("demo").addEventListener("click", () => run(async () => {
   const selection = scenario.value ? "?scenario=" + encodeURIComponent(scenario.value) : "";
   show(await request("/api/sessions/demo" + selection, "POST"));
 }));
-byId("pilot").addEventListener("click", () => run(async () => show(await request("/api/sessions/pilot", "POST"))));
+const inviteField = byId("pilot-invite-field");
+const inviteInput = byId("pilot-invite");
+request("/api/pilot-enrollment").then(({invite_required}) => {
+  inviteField.hidden = !invite_required;
+}).catch(() => {
+  inviteField.hidden = false;
+});
+byId("pilot").addEventListener("click", () => run(async () => {
+  const invite = inviteInput.value.trim();
+  const headers = invite ? {"X-Pilot-Invite": invite} : {};
+  const participant = await request("/api/sessions/pilot", "POST", undefined, headers);
+  inviteInput.value = "";
+  show(participant);
+}));
 const saved = sessionStorage.getItem("sql-tutor-session");
 if (saved) {
   byId("resume").hidden = false;

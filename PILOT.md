@@ -35,6 +35,23 @@ For a standalone demo scenario, add a new slug under `practice_scenarios` in `le
 4. Export the CSV. Report assigned, completed and missing outcomes per group. Use the final exercise pass rate among completers as the primary descriptive outcome, with the relevant denominators. Compare pre-test rates to show baseline differences. Report a sensitivity view using all assigned participants as the denominator, with missing final scores explicitly counted as no recorded pass.
 5. Ask the educator to interpret failures and decide what to change. Report sample size, any imbalance or dropout, and the limits of drawing conclusions from a small pilot. Keep participant records private and publish only aggregates.
 
+## Restrict pilot enrollment
+
+For a facilitated trial, generate one invitation code per participant. Start a fresh pilot database. Send each code through your approved private channel and keep the plaintext list outside the repository.
+
+```bash
+pilot_dir="$(mktemp -d "${TMPDIR:-/tmp}/sql-tutor-pilot.XXXXXX")"
+umask 077
+python pilot_invites.py --count 12 --allowlist "$pilot_dir/invite-digests.txt" > "$pilot_dir/participant-codes.txt"
+export TUTOR_DATABASE="$pilot_dir/tutor.sqlite3"
+export TUTOR_PILOT_INVITE_FILE="$pilot_dir/invite-digests.txt"
+python -m uvicorn app:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+The browser displays the invitation field when the option is enabled. A valid code starts one pilot session, after which the learner resumes through the existing browser session. Missing, invalid and redeemed codes are rejected. The server uses the digest allowlist and records redemption with session creation in the same database transaction. The practice demo stays available. Readiness fails when the configured allowlist is missing or invalid.
+
+Keep private network or authenticated gateway access for a hosted trial. The code restricts enrollment. Continue to use the existing facilitator access and retention rules for live sessions. An unreadable file must be fixed before inviting learners. If you run the container, mount only the digest file readably for UID 10001 and set the environment variable to its in-container path. Keep the same database through restarts so used codes stay used.
+
 ## Summarize the export
 
 From the same environment used to run the pilot, export the CSV and print its aggregate summary.
