@@ -15,3 +15,36 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -v
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify the tutor image
+        run: |
+          docker build -t tutor-smoke .
+          docker volume create tutor-smoke-data
+          trap 'docker rm -f tutor-smoke >/dev/null 2>&1 || true; docker volume rm tutor-smoke-data >/dev/null 2>&1 || true' EXIT
+          start_tutor() {
+            docker run -d --name tutor-smoke --read-only \
+              -p 127.0.0.1:8000:8000 -v tutor-smoke-data:/data tutor-smoke
+            curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:8000/readyz
+          }
+          start_tutor
+          test "$(docker exec tutor-smoke id -u)" = 10001
+          curl -fsS http://127.0.0.1:8000/healthz
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'SQL Join Tutor'
+          session_id="$(curl -fsS -X POST http://127.0.0.1:8000/api/sessions/pilot | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          curl -fsS -X POST "http://127.0.0.1:8000/api/session/${session_id}/attempt" \
+            -H 'Content-Type: application/json' \
+            -d '{"stage":"pre","query":"SELECT m.name,l.title FROM members m LEFT JOIN loans l ON m.id=l.member_id AND l.status=\u0027open\u0027"}' \
+            | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["session"]["stage"]=="practice" and "feedback" not in data'
+          docker rm -f tutor-smoke
+          start_tutor
+          curl -fsS "http://127.0.0.1:8000/api/session/${session_id}" \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["stage"]=="practice"'
+          docker exec tutor-smoke python app.py export /data/smoke.csv
+          docker exec tutor-smoke python pilot_summary.py /data/smoke.csv \
+            | python3 -c 'import json,sys; rows=json.load(sys.stdin)["groups"].values(); assert sum(g["assigned"] for g in rows)==1 and sum(g["pre_passes"] for g in rows)==1'
+          echo "Non-root container, readiness, preserved assessment, and aggregate export verified."

@@ -26,6 +26,24 @@ The default demo and both pilot groups use the original rule-based hints. To try
 - GitHub Actions runs the automated suite on Python 3.11 and 3.12. The unit tests simulate model failures. A separate [live Ollama smoke test](https://github.com/shah-hussain-bangash/adaptive-sql-tutor/actions/runs/46841782319) verified 8 of 8 model selections with zero fallbacks. Median attempt latency was 444.7 ms after warm-up on that CI runner. Educator review and learner outcomes are pending.
 - For a hosted trial, collect service latency, errors and hint fallback counts in the target environment. The current repo documents local verification.
 
+## Run the container
+
+Build the image and start the service with a named volume for pilot data. This command exposes the app only on the machine running Docker.
+
+```bash
+docker build -t adaptive-sql-tutor .
+docker volume create sql-tutor-data
+docker run --rm --read-only --name adaptive-sql-tutor \
+  -p 127.0.0.1:8000:8000 -v sql-tutor-data:/data adaptive-sql-tutor
+```
+
+Check `http://127.0.0.1:8000/readyz` before opening the tutor. The container runs as UID 10001 and stores its SQLite database under `/data`. For a hosted trial, use a single app instance, a durable volume writable by that UID, and private access for the facilitator and learners. The image uses the rule-based tutor for the pilot. To summarize the active pilot in a second terminal, run:
+
+```bash
+docker exec adaptive-sql-tutor python app.py export /data/pilot-results.csv
+docker exec adaptive-sql-tutor python pilot_summary.py /data/pilot-results.csv
+```
+
 ## Reproduce the demo
 
 Choose **Start practice demo** and submit each query in order.

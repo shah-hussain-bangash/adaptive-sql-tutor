@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!app.py
+!evaluation.py
+!hint_model.py
+!lessons.json
+!pilot_summary.py
+!static/
+!static/**
