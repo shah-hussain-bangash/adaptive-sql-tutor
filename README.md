@@ -86,6 +86,8 @@ Choose **Start practice demo** and submit each query in order.
 
 Use the [educator review packet](docs/SQL-Tutor-Educator-Review-and-Pilot.md) to review the exercises and see the software rehearsal results. Follow the [pilot guide](PILOT.md) to run the learner sessions.
 
+The [DataCamp evidence packet](docs/DataCamp-Remaining-Evidence.md) links verified results and lists the remaining educator, learner, and hosted-trial evidence.
+
 Export the records with the same database configuration used to launch the app.
 
 ```bash
