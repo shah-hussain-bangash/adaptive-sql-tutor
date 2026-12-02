@@ -22,6 +22,17 @@ Score sample hints for SQL correctness, match to the observed error, usefulness 
 4. Export the CSV. Report assigned, completed and missing outcomes per group. Use the final exercise pass rate among completers as the primary descriptive outcome, with the relevant denominators. Compare pre-test rates to show baseline differences. Report a sensitivity view using all assigned participants as the denominator, with missing final scores explicitly counted as no recorded pass.
 5. Ask the educator to interpret failures and decide what to change. Report sample size, any imbalance or dropout, and the limits of drawing conclusions from a small pilot. Keep participant records private and publish only aggregates.
 
+## Summarize the export
+
+From the same environment used to run the pilot, export the CSV and print its aggregate summary.
+
+```bash
+python app.py export pilot-results.csv
+python pilot_summary.py pilot-results.csv
+```
+
+The summary shows pre-test and final pass counts, missing outcomes, and percentages by group. The main comparison is the **adaptive minus fixed** difference in final pass rates among completers, in percentage points. The assigned-denominator rates treat missing outcomes as no recorded pass. A JSON `null` means the denominator is zero. The comparison is descriptive and should be reported alongside group sizes and pre-test results.
+
 | Group | Assigned | Completed | Pre-test passes | Unaided final passes | Final pass rate among completers |
 |---|---:|---:|---:|---:|---:|
 | Adaptive | Pending | Pending | Pending | Pending | Pending |
