@@ -28,23 +28,26 @@ jobs:
           trap 'docker rm -f tutor-smoke >/dev/null 2>&1 || true; docker volume rm tutor-smoke-data >/dev/null 2>&1 || true' EXIT
           start_tutor() {
             docker run -d --name tutor-smoke --read-only \
-              -p 127.0.0.1:8000:8000 -v tutor-smoke-data:/data tutor-smoke
+              -p 127.0.0.1:8000:8000 -v tutor-smoke-data:/data \
+              -e TUTOR_PILOT_INVITE_FILE=/data/invites.sha256 tutor-smoke
             curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:8000/readyz
           }
+          invite="$(docker run --rm --read-only -v tutor-smoke-data:/data tutor-smoke python pilot_invites.py --count 1 --allowlist /data/invites.sha256)"
           start_tutor
           test "$(docker exec tutor-smoke id -u)" = 10001
           curl -fsS http://127.0.0.1:8000/healthz
           curl -fsS http://127.0.0.1:8000/ | grep -q 'SQL Join Tutor'
-          session_id="$(curl -fsS -X POST http://127.0.0.1:8000/api/sessions/pilot | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+          session_id="$(curl -fsS -X POST -H "X-Pilot-Invite: $invite" http://127.0.0.1:8000/api/sessions/pilot | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
           curl -fsS -X POST "http://127.0.0.1:8000/api/session/${session_id}/attempt" \
             -H 'Content-Type: application/json' \
             -d '{"stage":"pre","query":"SELECT m.name,l.title FROM members m LEFT JOIN loans l ON m.id=l.member_id AND l.status=\u0027open\u0027"}' \
             | python3 -c 'import json,sys; data=json.load(sys.stdin); assert data["session"]["stage"]=="practice" and "feedback" not in data'
           docker rm -f tutor-smoke
           start_tutor
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "X-Pilot-Invite: $invite" http://127.0.0.1:8000/api/sessions/pilot)" = 403
           curl -fsS "http://127.0.0.1:8000/api/session/${session_id}" \
             | python3 -c 'import json,sys; assert json.load(sys.stdin)["stage"]=="practice"'
           docker exec tutor-smoke python app.py export /data/smoke.csv
           docker exec tutor-smoke python pilot_summary.py /data/smoke.csv \
             | python3 -c 'import json,sys; rows=json.load(sys.stdin)["groups"].values(); assert sum(g["assigned"] for g in rows)==1 and sum(g["pre_passes"] for g in rows)==1'
-          echo "Non-root container, readiness, preserved assessment, and aggregate export verified."
+          echo "Non-root container, readiness, preserved assessment, one-use invite, and aggregate export verified."
