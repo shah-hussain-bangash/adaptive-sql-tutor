@@ -1,8 +1,16 @@
 # SQL Join Tutor
 
-![Concept artwork of a learner working in a query editor with a hint and results table](docs/images/adaptive-sql-tutor-cover.webp)
-
 A local FastAPI and SQLite app that teaches how to keep unmatched rows while filtering the right-hand table. The browser provides a SQL editor, sample data, query results and hints that change with the learner's mistake and repeated attempts.
+
+## Verified inventory walkthrough
+
+The **Products and available stock** exercise uses synthetic inventory data. The corrected `LEFT JOIN` passes both datasets and keeps Pencil and Ruler in the results with `NULL` warehouses.
+
+![SQL Join Tutor showing the verified inventory query and its results](./docs/images/inventory-verified-result.jpg)
+
+When the availability filter is placed in `WHERE`, the tutor asks what happens to the status of an unmatched row.
+
+![SQL Join Tutor showing an inventory-specific hint after an incorrect query](./docs/images/inventory-adaptive-hint.jpg)
 
 ## How the practice loop works
 
