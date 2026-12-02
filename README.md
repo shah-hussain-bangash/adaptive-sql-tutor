@@ -101,4 +101,6 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
+The [local pilot load check](docs/SQL-Tutor-Local-Pilot-Load-Check.md) records 72 scripted sessions and 432 HTTP requests with zero failed requests, including runs with eight concurrent session workers.
+
 The automated checks cover hint selection and escalation, both pilot arms, hidden feedback on assessments, CSV export, duplicate-aware scoring, and read-only execution. The browser walkthrough exercised the distinct hints, the escalation, the correct result and the unaided final exercise. Educator review and learner outcomes are pending.
