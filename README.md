@@ -1,6 +1,20 @@
 # SQL Join Tutor
 
+![Concept artwork of a learner working in a query editor with a hint and results table](docs/images/adaptive-sql-tutor-cover.webp)
+
 A local FastAPI and SQLite app that teaches how to keep unmatched rows while filtering the right-hand table. The browser provides a SQL editor, sample data, query results and hints that change with the learner's mistake and repeated attempts.
+
+## How the practice loop works
+
+```mermaid
+flowchart TD
+    Query[Submit practice query] --> Grade[Grade on two datasets]
+    Grade --> Correct{Correct?}
+    Correct -->|Yes| Feedback[Show result and confirm]
+    Correct -->|No| Hint[Choose a hint for the mistake]
+    Hint --> Retry[Retry the query]
+    Retry --> Query
+```
 
 ## Run locally
 
